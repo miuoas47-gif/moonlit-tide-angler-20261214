@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Moonlit Tide Angler</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a1626; overflow: hidden; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #eef6ff; }
+  #wrap { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center;
+          background: radial-gradient(120% 120% at 50% 0%, #16324f 0%, #0a1626 70%); }
+  #stage { position: relative; width: min(100vw, calc(100vh * 1.6)); aspect-ratio: 8 / 5;
+           box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(140,200,255,.18); border-radius: 10px; overflow: hidden; }
+  canvas#sea { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  .hud { position: absolute; pointer-events: none; z-index: 5; }
+  #topbar { top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 16px; }
+  .pill { background: rgba(6,24,42,.62); border: 1px solid rgba(150,210,255,.35); border-radius: 999px;
+          padding: 7px 14px; font-size: 15px; font-weight: 700; letter-spacing: .02em; backdrop-filter: blur(3px);
+          box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: nowrap; }
+  .pill small { display: block; font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #9fd0f5; }
+  #hudLeft, #hudRight { display: flex; gap: 10px; align-items: flex-start; }
+  #comboPill { color: #ffd968; border-color: rgba(255,217,104,.55); transition: transform .15s; }
+  #comboPill.pop { transform: scale(1.14); }
+  #buttons { bottom: 14px; right: 16px; display: flex; gap: 8px; pointer-events: auto; }
+  button { font: inherit; cursor: pointer; border-radius: 999px; border: 1px solid rgba(150,210,255,.45);
+           background: rgba(8,32,56,.78); color: #eaf5ff; padding: 9px 16px; font-size: 14px; font-weight: 700;
+           box-shadow: 0 4px 14px rgba(0,0,0,.35); transition: background .15s, transform .1s; }
+  button:hover { background: rgba(20,70,115,.9); }
+  button:active { transform: translateY(1px) scale(.98); }
+  button.primary { background: linear-gradient(180deg, #ffb347, #f2762e); border-color: #ffd9a8; color: #2a1503;
+                   font-size: 19px; padding: 14px 38px; letter-spacing: .04em;
+                   box-shadow: 0 10px 30px rgba(242,118,46,.45), inset 0 1px 0 rgba(255,255,255,.55); }
+  button.primary:hover { background: linear-gradient(180deg, #ffc06b, #ff8438); }
+  #hint { bottom: 16px; left: 16px; max-width: 33%; font-size: 13.5px; font-weight: 600; color: #dff1ff;
+          text-shadow: 0 2px 8px rgba(0,0,0,.8); line-height: 1.45; }
+  #hint b { color: #ffd968; }
+  .overlay { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+             flex-direction: column; text-align: center; padding: 24px; }
+  .hidden { display: none !important; }
+  #titleOv { justify-content: flex-start; padding-top: 6.5%; background: linear-gradient(180deg, rgba(4,14,30,.30), rgba(4,14,30,0) 55%); }
+  .kicker { font-size: 14px; font-weight: 800; letter-spacing: .42em; text-transform: uppercase; color: #a8dcff;
+            text-shadow: 0 2px 12px rgba(0,0,0,.7); }
+  h1.logo { font-family: Georgia, "Times New Roman", serif; font-size: clamp(44px, 8.2vw, 96px); line-height: 1.02;
+            font-weight: 700; letter-spacing: .01em; margin: 10px 0 6px;
+            background: linear-gradient(180deg, #fff8e1 15%, #ffd968 48%, #f2762e 88%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            filter: drop-shadow(0 4px 18px rgba(0,0,0,.55)); }
+  .tagline { font-size: clamp(15px, 2vw, 20px); color: #e8f5ff; font-weight: 600; text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+  .titleBtns { margin-top: 26px; display: flex; gap: 12px; align-items: center; }
+  .howto { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .howto span { background: rgba(6,24,42,.66); border: 1px solid rgba(150,210,255,.32); border-radius: 12px;
+                padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: #d9efff; }
+  .howto b { color: #ffd968; }
+  .panel { background: linear-gradient(180deg, rgba(10,36,62,.96), rgba(6,22,40,.97));
+           border: 1px solid rgba(150,210,255,.45); border-radius: 20px; padding: 26px 30px;
+           box-shadow: 0 30px 80px rgba(0,0,0,.7); max-width: min(880px, 94%); max-height: 92%; overflow: auto; }
+  .panel h2 { font-family: Georgia, serif; font-size: 34px; color: #ffd968; margin-bottom: 6px; }
+  .panel p.sub { color: #b9dcf7; font-size: 15px; margin-bottom: 18px; }
+  .shopGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .shopCard { background: rgba(255,255,255,.05); border: 1px solid rgba(150,210,255,.25); border-radius: 14px; padding: 14px 12px; }
+  .shopCard h3 { font-size: 16px; margin-bottom: 4px; }
+  .shopCard p { font-size: 12.5px; color: #b9dcf7; line-height: 1.4; min-height: 52px; }
+  .pips { letter-spacing: 4px; color: #ffd968; font-size: 15px; margin: 6px 0 10px; }
+  .pips .off { color: rgba(255,255,255,.22); }
+  .buyBtn { width: 100%; padding: 8px 6px; font-size: 14px; }
+  .buyBtn:disabled { opacity: .45; cursor: default; }
+  .logGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; text-align: left; }
+  .logCard { background: rgba(255,255,255,.05); border: 1px solid rgba(150,210,255,.22); border-radius: 12px; padding: 10px 12px; }
+  .logCard .nm { font-weight: 800; font-size: 14.5px; }
+  .logCard .meta { font-size: 12px; color: #b9dcf7; margin-top: 2px; line-height: 1.45; }
+  .logCard.locked { opacity: .48; }
+  .rarity { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+  #catchOv { background: rgba(3,10,22,.38); }
+  .catchCard { position: relative; width: min(520px, 92%); border-radius: 22px; padding: 26px 30px 22px;
+               background: linear-gradient(180deg, rgba(14,44,74,.97), rgba(7,24,44,.98));
+               border: 2px solid #ffd968; box-shadow: 0 0 0 6px rgba(255,217,104,.14), 0 30px 90px rgba(0,0,0,.75);
+               animation: cardIn .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes cardIn { from { transform: scale(.7) translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .catchCard .rarity { font-size: 13px; }
+  .catchCard h2 { font-family: Georgia, serif; font-size: 40px; margin: 4px 0 2px; color: #fff6dd; }
+  #cardFish { width: 340px; height: 170px; max-width: 100%; }
+  .catchStats { display: flex; justify-content: center; gap: 26px; margin: 8px 0 16px; font-size: 16px; font-weight: 700; }
+  .catchStats small { display: block; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #9fd0f5; }
+  .newBadge { position: absolute; top: -14px; right: 22px; background: #f2762e; color: #fff; font-weight: 800;
+              font-size: 13px; letter-spacing: .12em; padding: 6px 14px; border-radius: 999px; transform: rotate(4deg);
+              box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+  #endOv .grade { font-family: Georgia, serif; font-size: 120px; line-height: 1; color: #ffd968;
+                  text-shadow: 0 10px 40px rgba(242,118,46,.55); }
+  .endStats { display: flex; gap: 30px; justify-content: center; margin: 14px 0 20px; font-size: 17px; font-weight: 700; flex-wrap: wrap; }
+  .endStats small { display: block; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #9fd0f5; }
+  #toast { position: absolute; top: 17%; left: 50%; transform: translateX(-50%); z-index: 8; pointer-events: none;
+           font-family: Georgia, serif; font-size: clamp(26px, 4.4vw, 48px); font-weight: 700; color: #fff3cf;
+           text-shadow: 0 3px 0 rgba(160,70,10,.85), 0 8px 30px rgba(0,0,0,.7); opacity: 0; transition: opacity .18s; white-space: nowrap; }
+  @media (max-width: 760px) {
+    .shopGrid, .logGrid { grid-template-columns: repeat(2, 1fr); }
+    #hint { display: none; }
+    .pill { font-size: 12.5px; padding: 5px 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="sea" width="1152" height="720"></canvas>
+
+    <div class="hud" id="topbar">
+      <div id="hudLeft">
+        <div class="pill"><small>Coins</small><span id="coins">0</span></div>
+        <div class="pill" id="comboPill"><small>Combo</small><span id="combo">x1.0</span></div>
+        <div class="pill"><small>Catch</small><span id="caught">0 fish</span></div>
+      </div>
+      <div id="hudRight">
+        <div class="pill"><small id="phase">Dawn</small><span id="clock">3:00</span></div>
+        <div class="pill"><small>Zone</small><span id="zone">Shallows</span></div>
+      </div>
+    </div>
+    <div id="toast"></div>
+    <div class="hud" id="hint"></div>
+    <div class="hud" id="buttons">
+      <button id="shopBtn" type="button">Tackle Shop</button>
+      <button id="logBtn" type="button">Collection</button>
+      <button id="soundBtn" type="button">Sound: On</button>
+      <button id="pauseBtn" type="button">Pause</button>
+    </div>
+
+    <div class="overlay" id="titleOv">
+      <div class="kicker">One pier &middot; One tide &middot; Three minutes</div>
+      <h1 class="logo">Moonlit Tide<br>Angler</h1>
+      <p class="tagline">Cast far, hook true, and wrestle legends out of the deep before nightfall.</p>
+      <div class="titleBtns">
+        <button class="primary" id="startBtn" type="button">Start Fishing</button>
+      </div>
+      <div class="howto">
+        <span><b>Hold &amp; release</b> to cast</span>
+        <span><b>Click fast</b> when the bobber dives</span>
+        <span><b>Hold to reel</b>, ease off on surges</span>
+        <span>Deeper water hides <b>rarer fish</b></span>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="shopOv">
+      <div class="panel">
+        <h2>Tackle Shop</h2>
+        <p class="sub">Spend coins between casts. The clock keeps ticking, so shop with purpose.</p>
+        <div class="shopGrid" id="shopGrid"></div>
+        <button class="primary" id="shopClose" type="button">Back to the Pier</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="logOv">
+      <div class="panel">
+        <h2>Collection Log</h2>
+        <p class="sub" id="logSub">Every species in the bay, from minnow to myth.</p>
+        <div class="logGrid" id="logGrid"></div>
+        <button class="primary" id="logClose" type="button">Back to the Pier</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="catchOv">
+      <div class="catchCard">
+        <div class="newBadge hidden" id="newBadge">NEW SPECIES</div>
+        <div class="rarity" id="catchRarity">Rare</div>
+        <h2 id="catchName">Moonfin Koi</h2>
+        <canvas id="cardFish" width="680" height="340"></canvas>
+        <div class="catchStats">
+          <div><small>Weight</small><span id="catchWeight">2.4 kg</span></div>
+          <div><small>Length</small><span id="catchLen">61 cm</span></div>
+          <div><small>Value</small><span id="catchValue">+180 coins</span></div>
+        </div>
+        <button class="primary" id="catchOk" type="button">Keep Fishing</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endOv">
+      <div class="panel">
+        <div class="kicker">Night has fallen on the bay</div>
+        <div class="grade" id="grade">S</div>
+        <h2 id="endTitle">Legend of the Tide</h2>
+        <div class="endStats">
+          <div><small>Coins earned</small><span id="endCoins">0</span></div>
+          <div><small>Fish caught</small><span id="endFish">0</span></div>
+          <div><small>Species</small><span id="endSpecies">0 / 14</span></div>
+          <div><small>Best combo</small><span id="endCombo">x1.0</span></div>
+        </div>
+        <button class="primary" id="againBtn" type="button">Fish Another Tide</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="pauseOv">
+      <div class="panel">
+        <h2>Paused</h2>
+        <p class="sub">The tide waits for no one. Well, just this once.</p>
+        <button class="primary" id="resumeBtn" type="button">Resume</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============================== Moonlit Tide Angler ==============================
+   A three-minute fishing game: charge a cast into one of four depth zones, time
+   the hook when the bobber dives, then fight the fish on a tension line while
+   the sky rolls from dawn to night. Coins buy tackle; combos reward nerve. */
+
+const W = 1152, H = 720, WATER_Y = 452;
+const canvas = document.getElementById("sea");
+const ctx = canvas.getContext("2d");
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const TAU = Math.PI * 2;
+
+/* Seeded RNG so demo scenes render identically; live play reseeds on start. */
+let seed = 20261214;
+function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function rr(a, b) { return a + rnd() * (b - a); }
+function pick(list) { return list[Math.floor(rnd() * list.length)]; }
+
+const RARITY = {
+  common:    { label: "Common",    color: "#b9dcf7", mult: 1 },
+  uncommon:  { label: "Uncommon",  color: "#7fe0a8", mult: 2 },
+  rare:      { label: "Rare",      color: "#6fc3ff", mult: 4 },
+  epic:      { label: "Epic",      color: "#c99aff", mult: 9 },
+  legendary: { label: "Legendary", color: "#ffd968", mult: 22 },
+};
+
+/* zone: 0 shallows, 1 kelp, 2 reef, 3 abyss. body/belly/fin drive the painter. */
+const SPECIES = [
+  { name: "Sunny Minnow",    rarity: "common",    zone: 0, kg: [0.05, 0.3],  coins: 8,   body: "#f2c14e", belly: "#fff3cf", fin: "#e08a2e", len: 0.55, fight: 0.25 },
+  { name: "Pier Perch",      rarity: "common",    zone: 0, kg: [0.2, 0.9],   coins: 14,  body: "#7fb069", belly: "#e9f5d8", fin: "#4e7a3a", len: 0.7,  fight: 0.35, stripes: 4 },
+  { name: "Silver Dace",     rarity: "common",    zone: 0, kg: [0.15, 0.7],  coins: 12,  body: "#cfd8dc", belly: "#ffffff", fin: "#90a4ae", len: 0.68, fight: 0.3 },
+  { name: "Kelp Snapper",    rarity: "uncommon",  zone: 1, kg: [0.6, 2.2],   coins: 34,  body: "#e76f51", belly: "#ffd9c2", fin: "#b84a2b", len: 0.9,  fight: 0.55 },
+  { name: "Glass Eel",       rarity: "uncommon",  zone: 1, kg: [0.3, 1.1],   coins: 40,  body: "#a8dadc", belly: "#f1faee", fin: "#5aa7a8", len: 1.25, fight: 0.6, eel: true },
+  { name: "Brass Bream",     rarity: "uncommon",  zone: 1, kg: [0.8, 2.8],   coins: 38,  body: "#d9a441", belly: "#ffedb8", fin: "#a8741f", len: 0.85, fight: 0.5, stripes: 3 },
+  { name: "Coral Grouper",   rarity: "rare",      zone: 2, kg: [1.5, 5.5],   coins: 85,  body: "#ef6f9c", belly: "#ffe0ec", fin: "#c2437a", len: 1.0,  fight: 0.8, spots: true },
+  { name: "Moonfin Koi",     rarity: "rare",      zone: 2, kg: [1.2, 4.2],   coins: 110, body: "#f6f1e7", belly: "#ffffff", fin: "#f2a65a", len: 1.05, fight: 0.75, spots: true, glow: "#ffd968" },
+  { name: "Storm Mackerel",  rarity: "rare",      zone: 2, kg: [1.0, 3.6],   coins: 95,  body: "#4a7fb5", belly: "#dceefb", fin: "#2c5378", len: 1.15, fight: 0.95, stripes: 6 },
+  { name: "Velvet Ray",      rarity: "epic",      zone: 2, kg: [3, 11],      coins: 210, body: "#6d597a", belly: "#e8ddf2", fin: "#4a3a57", len: 1.3,  fight: 1.15, ray: true },
+  { name: "Ember Trout",     rarity: "epic",      zone: 3, kg: [2, 7],       coins: 260, body: "#e4572e", belly: "#ffe3b3", fin: "#93350f", len: 1.1,  fight: 1.25, spots: true, glow: "#ff9e57" },
+  { name: "Abyss Lanternfish", rarity: "epic",    zone: 3, kg: [0.8, 3],     coins: 300, body: "#35507a", belly: "#bcd6f7", fin: "#1e3252", len: 0.95, fight: 1.1, lantern: true },
+  { name: "Aurora Salmon",   rarity: "legendary", zone: 3, kg: [4, 14],      coins: 650, body: "#43d9a3", belly: "#eafff5", fin: "#7b5ea7", len: 1.35, fight: 1.55, glow: "#7ff0c8", stripes: 5 },
+  { name: "The Tide Leviathan", rarity: "legendary", zone: 3, kg: [18, 60], coins: 1500, body: "#274b73", belly: "#cfe6ff", fin: "#12304f", len: 1.7, fight: 2.0, lantern: true, glow: "#6fc3ff" },
+];
+const ZONES = [
+  { name: "Shallows",    x0: 330, x1: 560 },
+  { name: "Kelp Forest", x0: 560, x1: 790 },
+  { name: "Deep Reef",   x0: 790, x1: 990 },
+  { name: "The Abyss",   x0: 990, x1: 1140 },
+];
+const UPGRADES = [
+  { id: "rod",  name: "Carbon Rod",    desc: "Longer casts. Reach the Abyss without a perfect throw.", costs: [60, 140, 280] },
+  { id: "line", name: "Braided Line",  desc: "A stronger line. Tension climbs slower and snaps later.", costs: [55, 130, 260] },
+  { id: "lure", name: "Glow Lure",     desc: "Bites come sooner and rarer fish take an interest.", costs: [70, 160, 320] },
+  { id: "reel", name: "Rapid Reel",    desc: "Win line back faster while a fish is on.", costs: [55, 130, 260] },
+];
+
+const G = {
+  mode: "title",            // title | aim | charge | fly | wait | bite | fight | card | shop | log | pause | end
+  prevMode: "aim",
+  t: 0, dayT: 0, dayLen: 180, playing: false,
+  coins: 0, earned: 0, caught: 0, combo: 1, bestCombo: 1,
+  aimAngle: -0.72, power: 0, powerDir: 1,
+  lure: null, bobber: null, fish: null, shadows: [],
+  biteAt: 0, biteWindow: 0, hookQuality: "",
+  tension: 0, progress: 0, surge: 0, surgeWarn: 0, slackT: 0, dangerT: 0,
+  holding: false, upgrades: { rod: 0, line: 0, lure: 0, reel: 0 },
+  collection: {}, particles: [], ripples: [], floaters: [],
+  toastT: 0, shake: 0, rodBend: 0, demo: null, sound: true,
+};
+const ANGLER = { x: 196, y: WATER_Y - 64 };           // feet on the pier
+const ROD_TIP = { x: 306, y: WATER_Y - 238 };
+
+function zoneAt(x) {
+  for (let i = ZONES.length - 1; i >= 0; i--) if (x >= ZONES[i].x0) return i;
+  return 0;
+}
+function toast(text, secs) {
+  const el = $("toast"); el.textContent = text; el.style.opacity = "1";
+  G.toastT = secs || 1.6;
+}
+function hint(html) { $("hint").innerHTML = html; }
+function fmtClock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function phaseName(p) { return p < 0.22 ? "Dawn" : p < 0.55 ? "Midday" : p < 0.82 ? "Golden Hour" : "Dusk"; }
+
+/* ------------------------------ synthesized audio ------------------------------ */
+let AC = null, master = null;
+function audio() {
+  if (!AC) {
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
+      startWaves();
+    } catch (e) { /* audio is optional */ }
+  }
+  if (AC && AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, vol, slideTo, delay) {
+  if (!G.sound || !audio()) return;
+  const t0 = AC.currentTime + (delay || 0);
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol || 0.18, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function noiseBurst(dur, filterFreq, vol, delay) {
+  if (!G.sound || !audio()) return;
+  const t0 = AC.currentTime + (delay || 0);
+  const len = Math.floor(AC.sampleRate * dur);
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = filterFreq; f.Q.value = 0.8;
+  const g = AC.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(master); src.start(t0);
+}
+function startWaves() {
+  const len = AC.sampleRate * 3;
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  let v = 0;
+  for (let i = 0; i < len; i++) { v = v * 0.98 + (Math.random() * 2 - 1) * 0.02; d[i] = v * 3; }
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 420;
+  const g = AC.createGain(); g.gain.value = 0.05;
+  const lfo = AC.createOscillator(); lfo.frequency.value = 0.11;
+  const lfoG = AC.createGain(); lfoG.gain.value = 0.028;
+  lfo.connect(lfoG); lfoG.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(master); src.start(); lfo.start();
+}
+const sfx = {
+  cast()   { noiseBurst(0.35, 1400, 0.12); tone(520, 0.3, "sine", 0.05, 180); },
+  splash() { noiseBurst(0.4, 700, 0.22); tone(240, 0.25, "sine", 0.1, 90); },
+  bite()   { tone(1180, 0.14, "triangle", 0.22); tone(1560, 0.2, "triangle", 0.2, null, 0.09); },
+  hook()   { tone(340, 0.18, "square", 0.1, 620); noiseBurst(0.2, 900, 0.14); },
+  reel()   { tone(rr(1900, 2300), 0.03, "square", 0.025); },
+  snap()   { noiseBurst(0.15, 2600, 0.25); tone(900, 0.3, "sawtooth", 0.08, 140); },
+  coin()   { tone(1320, 0.1, "triangle", 0.16); tone(1760, 0.22, "triangle", 0.16, null, 0.07); },
+  buy()    { tone(880, 0.12, "triangle", 0.16); tone(1174, 0.12, "triangle", 0.16, null, 0.08); tone(1568, 0.25, "triangle", 0.16, null, 0.16); },
+  fanfare(legendary) {
+    const base = legendary ? [523, 659, 784, 1046, 1318, 1568] : [523, 659, 784, 1046];
+    base.forEach((f, i) => tone(f, 0.34, "triangle", 0.18, null, i * 0.11));
+    if (legendary) noiseBurst(0.8, 3200, 0.08, 0.3);
+  },
+};
+
+/* --------------------------------- scenery --------------------------------- */
+/* Sky palettes keyed by day progress: dawn, midday, golden hour, dusk. */
+const SKIES = [
+  { p: 0.00, top: "#2b4a7f", mid: "#e8907c", low: "#ffd9a0", sun: "#ffe9b8", water1: "#2e6f8e", water2: "#123a52", hill: "#3d5a80", hill2: "#2b4468" },
+  { p: 0.30, top: "#3d8fd1", mid: "#8fd0f2", low: "#e8f7ff", sun: "#fffbe8", water1: "#2f9db8", water2: "#14506e", hill: "#5b8a72", hill2: "#3f6b58" },
+  { p: 0.68, top: "#4a5fa5", mid: "#f2997a", low: "#ffd98a", sun: "#ffdf9e", water1: "#35708f", water2: "#16394f", hill: "#4a5578", hill2: "#333f5e" },
+  { p: 1.00, top: "#101d3d", mid: "#3a4470", low: "#c96f4a", sun: "#f4ead2", water1: "#1d4a63", water2: "#0a2438", hill: "#232f4d", hill2: "#17223a" },
+];
+function hexRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function mixHex(a, b, t) {
+  const A = hexRgb(a), B = hexRgb(b);
+  return "rgb(" + A.map((v, i) => Math.round(lerp(v, B[i], t))).join(",") + ")";
+}
+function palette(p) {
+  let i = 0;
+  while (i < SKIES.length - 2 && p > SKIES[i + 1].p) i++;
+  const a = SKIES[i], b = SKIES[i + 1];
+  const t = clamp((p - a.p) / (b.p - a.p), 0, 1);
+  const out = {};
+  for (const k of ["top", "mid", "low", "sun", "water1", "water2", "hill", "hill2"]) out[k] = mixHex(a[k], b[k], t);
+  return out;
+}
+const STARS = Array.from({ length: 130 }, () => ({ x: rnd() * W, y: rnd() * 330, r: rr(0.6, 1.9), tw: rr(0, TAU) }));
+const CLOUDS = Array.from({ length: 9 }, (_, i) => ({ x: rnd() * (W + 300) - 150, y: 36 + rnd() * 170, s: rr(0.6, 1.5), v: rr(2, 7) }));
+const BIRDS = Array.from({ length: 6 }, () => ({ x: rnd() * W, y: rr(70, 210), v: rr(14, 30), ph: rr(0, TAU) }));
+const KELP = Array.from({ length: 26 }, () => ({ x: rr(560, 800), h: rr(70, 190), ph: rr(0, TAU), w: rr(5, 10) }));
+const CORAL = Array.from({ length: 16 }, () => ({ x: rr(800, 1010), s: rr(0.6, 1.5), c: pick(["#ef6f9c", "#f2997a", "#c99aff", "#ffb347"]) }));
+const ROCKS = Array.from({ length: 12 }, () => ({ x: rr(1000, 1150), s: rr(18, 64) }));
+
+function drawSky(pal, p) {
+  const g = ctx.createLinearGradient(0, 0, 0, WATER_Y);
+  g.addColorStop(0, pal.top); g.addColorStop(0.62, pal.mid); g.addColorStop(1, pal.low);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, WATER_Y + 2);
+  if (p > 0.72) {                                    // stars fade in at dusk
+    const a = clamp((p - 0.72) / 0.24, 0, 1);
+    for (const s of STARS) {
+      ctx.globalAlpha = a * (0.45 + 0.55 * Math.abs(Math.sin(G.t * 1.4 + s.tw)));
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  /* Sun travels an arc; near dusk it becomes a pale moon. */
+  const sx = lerp(180, 980, p), sy = 330 - Math.sin(p * Math.PI) * 235;
+  const glow = ctx.createRadialGradient(sx, sy, 4, sx, sy, 190);
+  glow.addColorStop(0, "rgba(255,236,180,0.85)"); glow.addColorStop(0.25, "rgba(255,205,120,0.34)"); glow.addColorStop(1, "rgba(255,205,120,0)");
+  ctx.fillStyle = glow; ctx.fillRect(sx - 200, sy - 200, 400, 400);
+  ctx.fillStyle = pal.sun;
+  ctx.beginPath(); ctx.arc(sx, sy, p > 0.9 ? 30 : 38, 0, TAU); ctx.fill();
+  if (p > 0.9) {                                     // moon craters
+    ctx.fillStyle = "rgba(160,165,180,0.5)";
+    for (const [dx, dy, r] of [[-9, -6, 6], [8, 4, 8], [-2, 12, 5], [13, -11, 4]]) {
+      ctx.beginPath(); ctx.arc(sx + dx, sy + dy, r, 0, TAU); ctx.fill();
+    }
+  }
+  for (const c of CLOUDS) {
+    const cx = ((c.x + G.t * c.v) % (W + 340)) - 170;
+    ctx.fillStyle = p > 0.8 ? "rgba(84,94,140,0.55)" : "rgba(255,250,240,0.82)";
+    for (const [dx, dy, r] of [[0, 0, 34], [36, 6, 26], [-38, 8, 24], [12, -14, 24]]) {
+      ctx.beginPath(); ctx.ellipse(cx + dx * c.s, c.y + dy * c.s, r * c.s, r * 0.55 * c.s, 0, 0, TAU); ctx.fill();
+    }
+  }
+  if (p < 0.85) for (const b of BIRDS) {              // gulls
+    const bx = ((b.x + G.t * b.v) % (W + 120)) - 60;
+    const flap = Math.sin(G.t * 7 + b.ph) * 6;
+    ctx.strokeStyle = "rgba(30,50,80,0.75)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(bx - 11, b.y + flap); ctx.quadraticCurveTo(bx - 3, b.y - 4, bx, b.y);
+    ctx.quadraticCurveTo(bx + 3, b.y - 4, bx + 11, b.y + flap);
+    ctx.stroke();
+  }
+  /* Parallax headlands and a lighthouse on the far point. */
+  ctx.fillStyle = pal.hill;
+  ctx.beginPath(); ctx.moveTo(0, WATER_Y);
+  ctx.quadraticCurveTo(210, 352, 420, 398); ctx.quadraticCurveTo(600, 462, 780, 408);
+  ctx.quadraticCurveTo(940, 356, W, 420); ctx.lineTo(W, WATER_Y); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = pal.hill2;
+  ctx.beginPath(); ctx.moveTo(0, WATER_Y);
+  ctx.quadraticCurveTo(120, 412, 300, 432); ctx.quadraticCurveTo(470, 468, 660, 432);
+  ctx.quadraticCurveTo(900, 392, W, 446); ctx.lineTo(W, WATER_Y); ctx.closePath(); ctx.fill();
+  drawLighthouse(pal, p);
+}
+function drawLighthouse(pal, p) {
+  const x = 1058, base = 424;
+  ctx.save();
+  ctx.fillStyle = pal.hill2;
+  ctx.beginPath(); ctx.moveTo(x - 58, WATER_Y + 4); ctx.quadraticCurveTo(x, base - 26, x + 66, WATER_Y + 4); ctx.closePath(); ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = i % 2 ? "#d94f3d" : "#f7f3e8";
+    const wTop = 15 - i * 1.4, wBot = 16.4 - i * 1.4, y = base - i * 27;
+    ctx.beginPath();
+    ctx.moveTo(x - wBot, y); ctx.lineTo(x + wBot, y); ctx.lineTo(x + wTop, y - 27); ctx.lineTo(x - wTop, y - 27);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = "#22314d"; ctx.fillRect(x - 13, base - 148, 26, 14);
+  ctx.fillStyle = p > 0.55 ? "#ffe9a3" : "#cfe6ff"; ctx.fillRect(x - 8, base - 146, 16, 10);
+  ctx.beginPath(); ctx.moveTo(x - 16, base - 148); ctx.lineTo(x, base - 168); ctx.lineTo(x + 16, base - 148); ctx.closePath();
+  ctx.fillStyle = "#22314d"; ctx.fill();
+  if (p > 0.55) {                                    // rotating beam after golden hour
+    const ang = Math.sin(G.t * 0.45) * 0.5 + Math.PI;
+    const grad = ctx.createLinearGradient(x, base - 141, x + Math.cos(ang) * 430, base - 141 + Math.sin(ang) * 430);
+    grad.addColorStop(0, "rgba(255,233,163,0.34)"); grad.addColorStop(1, "rgba(255,233,163,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.moveTo(x, base - 141);
+    ctx.lineTo(x + Math.cos(ang - 0.07) * 440, base - 141 + Math.sin(ang - 0.07) * 440);
+    ctx.lineTo(x + Math.cos(ang + 0.07) * 440, base - 141 + Math.sin(ang + 0.07) * 440);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawWater(pal, p) {
+  const g = ctx.createLinearGradient(0, WATER_Y, 0, H);
+  g.addColorStop(0, pal.water1); g.addColorStop(1, pal.water2);
+  ctx.fillStyle = g; ctx.fillRect(0, WATER_Y, W, H - WATER_Y);
+  /* Sun glitter path */
+  const sx = lerp(180, 980, p);
+  for (let i = 0; i < 46; i++) {
+    const yy = WATER_Y + 8 + i * 5.6;
+    const spread = 26 + i * 3.4;
+    const xx = sx + Math.sin(i * 12.9898) * spread + Math.sin(G.t * 2 + i) * 6;
+    ctx.globalAlpha = clamp(0.5 - i * 0.009, 0.04, 0.5);
+    ctx.fillStyle = "#ffe9b8";
+    ctx.fillRect(xx, yy, 14 + (i % 5) * 5, 2.2);
+  }
+  ctx.globalAlpha = 1;
+  /* Depth-zone tint bands + labels along the floor */
+  const tints = ["rgba(255,233,184,0.10)", "rgba(80,200,140,0.10)", "rgba(110,160,255,0.12)", "rgba(40,30,110,0.28)"];
+  ZONES.forEach((z, i) => {
+    ctx.fillStyle = tints[i];
+    ctx.fillRect(z.x0, WATER_Y, z.x1 - z.x0, H - WATER_Y);
+    ctx.fillStyle = "rgba(230,246,255,0.62)";
+    ctx.font = "700 12px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(z.name.toUpperCase(), (z.x0 + z.x1) / 2, WATER_Y + 20);
+  });
+  /* Sandy floor, kelp, coral, abyss rocks */
+  ctx.fillStyle = "rgba(238,214,160,0.30)";
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 48) ctx.lineTo(x, H - 26 - Math.sin(x * 0.011) * 12 - (x > 990 ? 26 : 0));
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.lineCap = "round";
+  for (const k of KELP) {
+    ctx.strokeStyle = "rgba(46,140,90,0.75)"; ctx.lineWidth = k.w;
+    ctx.beginPath(); ctx.moveTo(k.x, H - 18);
+    ctx.quadraticCurveTo(k.x + Math.sin(G.t * 0.9 + k.ph) * 16, H - 18 - k.h * 0.55,
+                         k.x + Math.sin(G.t * 0.9 + k.ph + 0.7) * 26, H - 18 - k.h);
+    ctx.stroke();
+  }
+  for (const c of CORAL) {
+    ctx.strokeStyle = c.c; ctx.globalAlpha = 0.8; ctx.lineWidth = 5 * c.s;
+    for (const a of [-0.6, -0.25, 0, 0.3, 0.62]) {
+      ctx.beginPath(); ctx.moveTo(c.x, H - 22);
+      ctx.quadraticCurveTo(c.x + Math.sin(a) * 16 * c.s, H - 22 - 22 * c.s,
+                           c.x + Math.sin(a) * 30 * c.s, H - 22 - (34 + Math.cos(a) * 14) * c.s);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = "rgba(16,28,52,0.85)";
+  for (const r of ROCKS) {
+    ctx.beginPath();
+    ctx.moveTo(r.x - r.s, H - 16); ctx.lineTo(r.x - r.s * 0.35, H - 16 - r.s * 1.15);
+    ctx.lineTo(r.x + r.s * 0.3, H - 16 - r.s * 0.8); ctx.lineTo(r.x + r.s, H - 16);
+    ctx.closePath(); ctx.fill();
+  }
+  /* Surface wavelets */
+  ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 173 + G.t * 26) % (W + 90)) - 45;
+    const y = WATER_Y + 6 + (i % 5) * 9;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 14, y - 3.5, x + 28, y); ctx.stroke();
+  }
+}
+function drawPier() {
+  ctx.save();
+  /* Posts into the water */
+  ctx.fillStyle = "#4c3621";
+  for (const x of [38, 118, 198, 272]) ctx.fillRect(x, WATER_Y - 6, 15, 118);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  for (const x of [38, 118, 198, 272]) ctx.fillRect(x, WATER_Y - 6, 4, 118);
+  /* Deck planks */
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = i % 2 ? "#8a6238" : "#7a5530";
+    ctx.fillRect(8 + i * 37, WATER_Y - 24, 35, 18);
+  }
+  ctx.fillStyle = "#5d3f22"; ctx.fillRect(8, WATER_Y - 8, 296, 6);
+  /* Lantern post */
+  ctx.fillStyle = "#3d2c18"; ctx.fillRect(30, WATER_Y - 138, 7, 116);
+  ctx.fillRect(30, WATER_Y - 138, 30, 6);
+  const flick = 0.75 + Math.sin(G.t * 9) * 0.08 + Math.sin(G.t * 23) * 0.05;
+  const lg = ctx.createRadialGradient(56, WATER_Y - 118, 2, 56, WATER_Y - 118, 74);
+  lg.addColorStop(0, "rgba(255,205,110," + (0.75 * flick) + ")"); lg.addColorStop(1, "rgba(255,205,110,0)");
+  ctx.fillStyle = lg; ctx.fillRect(56 - 76, WATER_Y - 118 - 76, 152, 152);
+  ctx.fillStyle = "#2c2113"; ctx.fillRect(46, WATER_Y - 134, 20, 30);
+  ctx.fillStyle = "#ffd98a"; ctx.fillRect(50, WATER_Y - 130, 12, 22);
+  /* Bucket + crate props */
+  ctx.fillStyle = "#b8573f";
+  ctx.beginPath(); ctx.moveTo(120, WATER_Y - 52); ctx.lineTo(152, WATER_Y - 52);
+  ctx.lineTo(147, WATER_Y - 24); ctx.lineTo(125, WATER_Y - 24); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#8a3d28"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(136, WATER_Y - 52, 15, Math.PI, TAU); ctx.stroke();
+  ctx.fillStyle = "#9c7040"; ctx.fillRect(66, WATER_Y - 58, 40, 34);
+  ctx.strokeStyle = "#6e4e28"; ctx.lineWidth = 3; ctx.strokeRect(66, WATER_Y - 58, 40, 34);
+  ctx.beginPath(); ctx.moveTo(66, WATER_Y - 58); ctx.lineTo(106, WATER_Y - 24);
+  ctx.moveTo(106, WATER_Y - 58); ctx.lineTo(66, WATER_Y - 24); ctx.stroke();
+  ctx.restore();
+}
+function rodTipPos() {
+  const bend = G.rodBend;
+  const pull = G.mode === "charge" ? G.power * 34 : 0;
+  return { x: ROD_TIP.x - pull - bend * 46, y: ROD_TIP.y + pull * 0.7 + bend * 58 };
+}
+function drawAngler() {
+  const { x, y } = ANGLER;
+  const bob = Math.sin(G.t * 1.7) * 1.6;
+  const lean = G.mode === "charge" ? -G.power * 7 : G.mode === "fight" ? -6 - G.tension * 7 : 2;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.strokeStyle = "#26354d"; ctx.lineWidth = 11; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(-13, -2); ctx.stroke();      // back leg
+  ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(17, -2); ctx.stroke();       // front leg
+  ctx.fillStyle = "#1b2739";
+  ctx.fillRect(-22, -7, 20, 7); ctx.fillRect(10, -7, 22, 7);                    // boots
+  ctx.rotate(lean * Math.PI / 180 * 0.55);
+  const coat = ctx.createLinearGradient(0, -112, 0, -40);
+  coat.addColorStop(0, "#e8a13c"); coat.addColorStop(1, "#c96f24");
+  ctx.fillStyle = coat;                                                          // raincoat
+  ctx.beginPath();
+  ctx.moveTo(-15, -42); ctx.quadraticCurveTo(-19, -92, -9, -106);
+  ctx.lineTo(13, -106); ctx.quadraticCurveTo(21, -78, 17, -42);
+  ctx.quadraticCurveTo(0, -34, -15, -42); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(-3, -104, 5, 60);
+  ctx.fillStyle = "#f2c49b";                                                     // head
+  ctx.beginPath(); ctx.arc(3, -120, 14, 0, TAU); ctx.fill();
+  ctx.fillStyle = "#31556e";                                                     // sou'wester hat
+  ctx.beginPath(); ctx.ellipse(3, -130, 24, 6.5, -0.08, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(2, -131, 14, Math.PI, TAU); ctx.fill();
+  ctx.fillStyle = "#22314d";
+  ctx.beginPath(); ctx.arc(10, -119, 2.1, 0, TAU); ctx.fill();                   // eye
+  ctx.strokeStyle = "#c96f24"; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.moveTo(8, -96); ctx.lineTo(38, -76); ctx.stroke();       // arms to rod grip
+  ctx.beginPath(); ctx.moveTo(4, -88); ctx.lineTo(30, -62); ctx.stroke();
+  ctx.fillStyle = "#f2c49b";
+  ctx.beginPath(); ctx.arc(39, -76, 6, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(31, -61, 6, 0, TAU); ctx.fill();
+  ctx.restore();
+  /* Rod: grip near the hands, tip bends under load. */
+  const grip = { x: x + 36, y: y - 78 + bob };
+  const tip = rodTipPos();
+  const mid = { x: (grip.x + tip.x) / 2 + 16, y: (grip.y + tip.y) / 2 - 12 + G.rodBend * 30 };
+  ctx.strokeStyle = "#5d3f22"; ctx.lineWidth = 6; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(grip.x - 16, grip.y + 13); ctx.lineTo(grip.x + 14, grip.y - 9); ctx.stroke();
+  ctx.strokeStyle = "#8a6238"; ctx.lineWidth = 3.6;
+  ctx.beginPath(); ctx.moveTo(grip.x, grip.y); ctx.quadraticCurveTo(mid.x, mid.y, tip.x, tip.y); ctx.stroke();
+  ctx.fillStyle = "#d9d9d9";
+  ctx.beginPath(); ctx.arc(grip.x + 4, grip.y + 7, 7, 0, TAU); ctx.fill();
+  ctx.fillStyle = "#8a8a8a";
+  ctx.beginPath(); ctx.arc(grip.x + 4, grip.y + 7, 3, 0, TAU); ctx.fill();
+}
+
+/* ------------------------------- fish painter ------------------------------- */
+/* One painter for every species: body plan (normal / eel / ray), stripes, spots,
+   lantern lure and rarity glow all come from the species table. Faces right. */
+function drawFish(c, sp, x, y, size, flip, wiggle, alpha) {
+  c.save();
+  c.translate(x, y);
+  c.scale((flip ? -1 : 1) * size * sp.len, size);
+  c.globalAlpha = alpha === undefined ? 1 : alpha;
+  const w = Math.sin(wiggle) * 0.16;
+  if (sp.glow) {
+    const g = c.createRadialGradient(0, 0, 6, 0, 0, 78);
+    g.addColorStop(0, sp.glow + "55"); g.addColorStop(1, sp.glow + "00");
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, 78, 0, TAU); c.fill();
+  }
+  c.rotate(w * 0.35);
+  if (sp.ray) {
+    c.fillStyle = sp.body;
+    c.beginPath();
+    c.moveTo(46, 0);
+    c.quadraticCurveTo(8, -34 - Math.sin(wiggle) * 9, -38, -6);
+    c.quadraticCurveTo(-20, 4, -38, 10);
+    c.quadraticCurveTo(6, 30 + Math.sin(wiggle) * 9, 46, 0);
+    c.closePath(); c.fill();
+    c.strokeStyle = sp.fin; c.lineWidth = 3.4; c.lineCap = "round";
+    c.beginPath(); c.moveTo(-36, 4);
+    c.quadraticCurveTo(-66, 10 + Math.sin(wiggle * 1.3) * 12, -92, 2 + Math.sin(wiggle * 1.3 + 1) * 16);
+    c.stroke();
+    c.fillStyle = sp.belly;
+    c.beginPath(); c.ellipse(14, 7, 22, 9, 0, 0, TAU); c.fill();
+  } else if (sp.eel) {
+    c.strokeStyle = sp.body; c.lineCap = "round";
+    for (let i = 0; i < 7; i++) {
+      const px = 40 - i * 15, py = Math.sin(wiggle - i * 0.85) * 11;
+      c.lineWidth = 17 - i * 1.7;
+      c.beginPath(); c.moveTo(px + 8, Math.sin(wiggle - (i - 1) * 0.85) * 11); c.lineTo(px - 8, py); c.stroke();
+    }
+    c.fillStyle = sp.fin;
+    c.beginPath(); c.ellipse(-52, Math.sin(wiggle - 6.8) * 11, 13, 7, 0.4, 0, TAU); c.fill();
+  } else {
+    /* Tail fin */
+    c.fillStyle = sp.fin;
+    c.beginPath();
+    c.moveTo(-34, 0);
+    c.lineTo(-62, -24 + Math.sin(wiggle) * 10);
+    c.quadraticCurveTo(-52, 0, -62, 24 + Math.sin(wiggle) * 10);
+    c.closePath(); c.fill();
+    /* Dorsal fin */
+    c.beginPath();
+    c.moveTo(-16, -20); c.quadraticCurveTo(4, -40, 24, -21);
+    c.quadraticCurveTo(2, -26, -16, -20); c.closePath(); c.fill();
+    /* Body */
+    const bg = c.createLinearGradient(0, -26, 0, 26);
+    bg.addColorStop(0, sp.body); bg.addColorStop(0.62, sp.body); bg.addColorStop(1, sp.belly);
+    c.fillStyle = bg;
+    c.beginPath();
+    c.moveTo(52, 0);
+    c.quadraticCurveTo(30, -27, -8, -25);
+    c.quadraticCurveTo(-38, -20, -42, 0);
+    c.quadraticCurveTo(-38, 20, -8, 25);
+    c.quadraticCurveTo(30, 27, 52, 0);
+    c.closePath(); c.fill();
+    c.save(); c.clip();
+    if (sp.stripes) {
+      c.fillStyle = "rgba(20,40,70,0.30)";
+      for (let i = 0; i < sp.stripes; i++) {
+        const sx = 26 - i * 13;
+        c.beginPath(); c.ellipse(sx, 0, 4.4, 27, 0.18, 0, TAU); c.fill();
+      }
+    }
+    if (sp.spots) {
+      c.fillStyle = sp.fin; c.globalAlpha *= 0.75;
+      for (const [sx, sy, r] of [[22, -10, 7], [2, 6, 9], [-18, -8, 6], [34, 8, 5], [-30, 8, 5]]) {
+        c.beginPath(); c.arc(sx, sy, r, 0, TAU); c.fill();
+      }
+      c.globalAlpha = alpha === undefined ? 1 : alpha;
+    }
+    c.fillStyle = "rgba(255,255,255,0.35)";                       // sheen
+    c.beginPath(); c.ellipse(8, -13, 30, 7, -0.12, 0, TAU); c.fill();
+    c.restore();
+    /* Pectoral fin */
+    c.fillStyle = sp.fin; c.globalAlpha *= 0.9;
+    c.beginPath();
+    c.moveTo(16, 8);
+    c.quadraticCurveTo(2, 26 + Math.sin(wiggle * 1.6) * 5, -8, 24);
+    c.quadraticCurveTo(4, 12, 16, 8); c.closePath(); c.fill();
+    c.globalAlpha = alpha === undefined ? 1 : alpha;
+    /* Gill curve */
+    c.strokeStyle = "rgba(20,40,70,0.35)"; c.lineWidth = 2.6;
+    c.beginPath(); c.arc(30, 0, 17, -1.15, 1.15); c.stroke();
+  }
+  if (sp.lantern) {
+    c.strokeStyle = sp.fin; c.lineWidth = 2.6; c.lineCap = "round";
+    c.beginPath(); c.moveTo(38, -16);
+    c.quadraticCurveTo(56, -38, 72, -30 + Math.sin(wiggle * 1.4) * 4); c.stroke();
+    const lx = 72, ly = -30 + Math.sin(wiggle * 1.4) * 4;
+    const g = c.createRadialGradient(lx, ly, 1, lx, ly, 26);
+    g.addColorStop(0, "rgba(255,240,180,0.95)"); g.addColorStop(1, "rgba(255,240,180,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(lx, ly, 26, 0, TAU); c.fill();
+    c.fillStyle = "#fff3b0"; c.beginPath(); c.arc(lx, ly, 5.5, 0, TAU); c.fill();
+  }
+  /* Eye + mouth */
+  c.fillStyle = "#ffffff"; c.beginPath(); c.arc(38, -7, 6.4, 0, TAU); c.fill();
+  c.fillStyle = "#14263c"; c.beginPath(); c.arc(40, -7, 3.4, 0, TAU); c.fill();
+  c.fillStyle = "#ffffff"; c.beginPath(); c.arc(41.4, -8.6, 1.3, 0, TAU); c.fill();
+  c.strokeStyle = "rgba(20,40,70,0.55)"; c.lineWidth = 2.4; c.lineCap = "round";
+  c.beginPath(); c.arc(47, 4, 6, 0.25, 1.5); c.stroke();
+  c.restore();
+}
+
+/* -------------------------------- particles -------------------------------- */
+function spawnSplash(x, y, n, power) {
+  for (let i = 0; i < n; i++) {
+    G.particles.push({
+      kind: "drop", x, y, vx: rr(-1, 1) * 130 * (power || 1), vy: rr(-260, -60) * (power || 1),
+      life: rr(0.35, 0.8), age: 0, r: rr(1.6, 4),
+    });
+  }
+  G.ripples.push({ x, y: WATER_Y + 3, r: 6, age: 0, life: 1.4 });
+}
+function spawnSparkles(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    G.particles.push({
+      kind: "spark", x: x + rr(-30, 30), y: y + rr(-24, 24), vx: rr(-40, 40), vy: rr(-90, -20),
+      life: rr(0.6, 1.4), age: 0, r: rr(1.8, 4.2), color: color || "#ffd968",
+    });
+  }
+}
+function floater(x, y, text, color) {
+  G.floaters.push({ x, y, text, color: color || "#ffd968", age: 0, life: 1.7 });
+}
+function updateFx(dt) {
+  for (const p of G.particles) {
+    p.age += dt;
+    if (p.kind === "drop") p.vy += 900 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+  }
+  G.particles = G.particles.filter((p) => p.age < p.life);
+  for (const r of G.ripples) { r.age += dt; r.r += 95 * dt; }
+  G.ripples = G.ripples.filter((r) => r.age < r.life);
+  for (const f of G.floaters) { f.age += dt; f.y -= 42 * dt; }
+  G.floaters = G.floaters.filter((f) => f.age < f.life);
+  if (rnd() < dt * 2.2) {                                   // ambient bubbles
+    G.particles.push({ kind: "bubble", x: rr(340, 1120), y: H - rr(30, 90), vx: rr(-6, 6), vy: rr(-46, -26), life: rr(2, 4), age: 0, r: rr(1.6, 4) });
+  }
+}
+function drawFx() {
+  for (const r of G.ripples) {
+    ctx.strokeStyle = "rgba(255,255,255," + (0.55 * (1 - r.age / r.life)) + ")";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.22, 0, 0, TAU); ctx.stroke();
+  }
+  for (const p of G.particles) {
+    const a = 1 - p.age / p.life;
+    if (p.kind === "drop") {
+      ctx.fillStyle = "rgba(215,242,255," + (0.9 * a) + ")";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+    } else if (p.kind === "bubble") {
+      ctx.strokeStyle = "rgba(200,235,255," + (0.5 * a) + ")"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.stroke();
+    } else {
+      ctx.fillStyle = p.color; ctx.globalAlpha = a;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.age * 4);
+      ctx.fillRect(-p.r, -p.r * 0.32, p.r * 2, p.r * 0.64);
+      ctx.fillRect(-p.r * 0.32, -p.r, p.r * 0.64, p.r * 2);
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+  }
+  ctx.textAlign = "center";
+  for (const f of G.floaters) {
+    ctx.globalAlpha = clamp(1.4 - f.age / f.life, 0, 1);
+    ctx.font = "800 27px 'Segoe UI', Arial, sans-serif";
+    ctx.strokeStyle = "rgba(6,24,42,0.85)"; ctx.lineWidth = 5;
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ------------------------------ meters & line ------------------------------ */
+function drawMeter(x, y, w, frac, label, danger) {
+  ctx.save();
+  ctx.fillStyle = "rgba(6,24,42,0.72)";
+  ctx.beginPath(); ctx.roundRect(x - 12, y - 30, w + 24, 56, 14); ctx.fill();
+  ctx.strokeStyle = "rgba(150,210,255,0.4)"; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = "#b9dcf7"; ctx.font = "800 12px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "left";
+  ctx.fillText(label, x, y - 12);
+  const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+  if (danger) { grad.addColorStop(0, "#7fe0a8"); grad.addColorStop(0.62, "#ffd968"); grad.addColorStop(0.85, "#ff8a5c"); grad.addColorStop(1, "#ff5252"); }
+  else { grad.addColorStop(0, "#6fc3ff"); grad.addColorStop(0.6, "#7fe0a8"); grad.addColorStop(1, "#ffd968"); }
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.beginPath(); ctx.roundRect(x, y, w, 14, 7); ctx.fill();
+  ctx.fillStyle = grad;
+  if (frac > 0.01) { ctx.beginPath(); ctx.roundRect(x, y, Math.max(14, w * clamp(frac, 0, 1)), 14, 7); ctx.fill(); }
+  if (danger) {                                             // sweet-spot ticks
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillRect(x + w * 0.34, y - 3, 2.4, 20);
+    ctx.fillRect(x + w * 0.8, y - 3, 2.4, 20);
+  }
+  ctx.restore();
+}
+function drawLine(toX, toY, sag) {
+  const tip = rodTipPos();
+  ctx.strokeStyle = "rgba(240,250,255,0.9)"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(tip.x, tip.y);
+  ctx.quadraticCurveTo((tip.x + toX) / 2, (tip.y + toY) / 2 + sag, toX, toY);
+  ctx.stroke();
+}
+function drawBobber(x, y, dipped) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = "#f7f3e8"; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = "#e23b3b"; ctx.beginPath(); ctx.arc(0, 0, 9, Math.PI, TAU); ctx.fill();
+  ctx.strokeStyle = "rgba(20,40,70,0.4)"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.stroke();
+  ctx.fillStyle = dipped ? "#ffd968" : "#e23b3b";
+  ctx.fillRect(-1.6, -20, 3.2, 12);
+  ctx.beginPath(); ctx.arc(0, -21, 3.6, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+/* --------------------------------- gameplay -------------------------------- */
+function resetRun() {
+  seed = (Date.now() % 2147483647) || 7;
+  G.coins = 0; G.earned = 0; G.caught = 0; G.combo = 1; G.bestCombo = 1;
+  G.dayT = 0; G.upgrades = { rod: 0, line: 0, lure: 0, reel: 0 };
+  G.collection = {}; G.fish = null; G.bobber = null; G.lure = null;
+  G.particles = []; G.ripples = []; G.floaters = [];
+  G.playing = true; G.mode = "aim";
+  seedShadows();
+  syncHud();
+  hint("Aim with the <b>mouse</b> or <b>arrow keys</b>. <b>Hold</b> click / Space to charge, release to cast. Farther casts reach rarer fish.");
+}
+function seedShadows() {
+  G.shadows = [];
+  for (let i = 0; i < 9; i++) {
+    const sp = pick(SPECIES);
+    G.shadows.push({
+      sp, x: rr(ZONES[sp.zone].x0 + 30, ZONES[sp.zone].x1 - 30),
+      y: rr(WATER_Y + 70, H - 90), dir: rnd() < 0.5 ? -1 : 1,
+      v: rr(14, 38), size: rr(0.42, 0.72), ph: rr(0, TAU),
+    });
+  }
+}
+function syncHud() {
+  $("coins").textContent = G.coins;
+  $("combo").textContent = "x" + G.combo.toFixed(1);
+  $("caught").textContent = G.caught + (G.caught === 1 ? " fish" : " fish");
+  const remain = G.dayLen - G.dayT;
+  $("clock").textContent = fmtClock(remain);
+  $("phase").textContent = phaseName(clamp(G.dayT / G.dayLen, 0, 1));
+  const zx = G.bobber ? G.bobber.x : G.fish ? G.fish.x : null;
+  $("zone").textContent = zx === null ? "Pier" : ZONES[zoneAt(zx)].name;
+}
+function startCharge() {
+  if (G.mode !== "aim") return;
+  G.mode = "charge"; G.power = 0; G.powerDir = 1;
+  hint("Release to cast! Land in the <b>Abyss</b> for legends — but the fight gets fierce.");
+}
+function castVelocity() {
+  const speed = (240 + G.power * 460) * (1 + G.upgrades.rod * 0.09);
+  return { vx: Math.cos(G.aimAngle) * speed, vy: Math.sin(G.aimAngle) * speed };
+}
+function releaseCast() {
+  if (G.mode !== "charge") return;
+  const tip = rodTipPos();
+  const v = castVelocity();
+  G.lure = { x: tip.x, y: tip.y, vx: v.vx, vy: v.vy };
+  G.mode = "fly"; G.rodBend = 0;
+  sfx.cast();
+  hint("Watch the bobber… <b>click the instant it dives</b> for a perfect hook.");
+}
+function landLure() {
+  const x = clamp(G.lure.x, 320, 1136);
+  G.bobber = { x, y: WATER_Y + 2, dip: 0 };
+  G.lure = null; G.mode = "wait";
+  spawnSplash(x, WATER_Y, 26, 1);
+  sfx.splash();
+  const zone = zoneAt(x);
+  toast(ZONES[zone].name + (zone === 3 ? " — something ancient stirs…" : ""), 1.5);
+  const lureBonus = 1 - G.upgrades.lure * 0.16;
+  G.biteAt = G.t + rr(1.6, 4.6) * lureBonus * (1 + zone * 0.22);
+  syncHud();
+}
+function rollSpecies(zone) {
+  const pool = SPECIES.filter((s) => s.zone <= zone);
+  const weights = pool.map((s) => {
+    let w = { common: 46, uncommon: 26, rare: 13, epic: 5.5, legendary: 1.6 }[s.rarity];
+    if (s.zone === zone) w *= 2.6;                          // home water favours its own
+    if (s.zone < zone) w *= 0.45;
+    w *= 1 + G.upgrades.lure * 0.22 * (RARITY[s.rarity].mult > 2 ? 1 : 0);
+    if (G.hookQuality === "PERFECT") w *= 1 + (RARITY[s.rarity].mult - 1) * 0.06;
+    return w;
+  });
+  let total = weights.reduce((a, b) => a + b, 0);
+  let roll = rnd() * total;
+  for (let i = 0; i < pool.length; i++) { roll -= weights[i]; if (roll <= 0) return pool[i]; }
+  return pool[0];
+}
+function hookFish() {
+  const zone = zoneAt(G.bobber.x);
+  const sp = rollSpecies(zone);
+  const kg = rr(sp.kg[0], sp.kg[1]);
+  const sizeFrac = (kg - sp.kg[0]) / (sp.kg[1] - sp.kg[0]);
+  G.fish = {
+    sp, kg, x: G.bobber.x, y: WATER_Y + 64, dir: 1,
+    size: (0.72 + sizeFrac * 0.55) * (0.8 + sp.len * 0.28),
+    stamina: 1, ph: rr(0, TAU),
+  };
+  G.bobber = null;
+  G.mode = "fight";
+  G.tension = 0.32; G.progress = 0.14; G.surge = 0; G.surgeWarn = rr(1.4, 2.6);
+  G.slackT = 0; G.dangerT = 0;
+  spawnSplash(G.fish.x, WATER_Y, 34, 1.25);
+  sfx.hook();
+  toast(G.hookQuality + " HOOK!", 1.3);
+  hint("<b>Hold</b> to reel in. When the fish surges, <b>let go</b> or the line snaps. Keep tension between the white ticks.");
+  syncHud();
+}
+function missBite(reason) {
+  G.bobber = null; G.mode = "aim"; G.combo = 1;
+  toast(reason, 1.5);
+  hint("It got away. Cast again — <b>hold</b> to charge, release to throw.");
+  syncHud();
+}
+function landFish() {
+  const f = G.fish, sp = f.sp;
+  const sizeFrac = (f.kg - sp.kg[0]) / (sp.kg[1] - sp.kg[0]);
+  const value = Math.round(sp.coins * (0.65 + sizeFrac * 0.9) * G.combo);
+  G.coins += value; G.earned += value; G.caught++;
+  const isNew = !G.collection[sp.name];
+  G.collection[sp.name] = (G.collection[sp.name] || 0) + 1;
+  G.combo = Math.min(3, G.combo + 0.25);
+  G.bestCombo = Math.max(G.bestCombo, G.combo);
+  $("comboPill").classList.add("pop");
+  setTimeout(() => $("comboPill").classList.remove("pop"), 180);
+  spawnSparkles(ANGLER.x + 120, WATER_Y - 130, sp.rarity === "legendary" ? 70 : 34,
+                RARITY[sp.rarity].color);
+  sfx.fanfare(sp.rarity === "legendary"); sfx.coin();
+  /* Fill the catch card */
+  $("catchRarity").textContent = RARITY[sp.rarity].label + " · " + ZONES[sp.zone].name;
+  $("catchRarity").style.color = RARITY[sp.rarity].color;
+  $("catchName").textContent = sp.name;
+  $("catchWeight").textContent = f.kg.toFixed(kgDecimals(f.kg)) + " kg";
+  $("catchLen").textContent = Math.round(18 + f.kg * 9 + sp.len * 22) + " cm";
+  $("catchValue").textContent = "+" + value + " coins";
+  $("newBadge").classList.toggle("hidden", !isNew);
+  const card = $("cardFish"), c2 = card.getContext("2d");
+  c2.clearRect(0, 0, card.width, card.height);
+  const cg = c2.createRadialGradient(340, 170, 20, 340, 170, 300);
+  cg.addColorStop(0, "rgba(111,195,255,0.28)"); cg.addColorStop(1, "rgba(111,195,255,0)");
+  c2.fillStyle = cg; c2.fillRect(0, 0, card.width, card.height);
+  for (let i = 0; i < 26; i++) {
+    c2.fillStyle = "rgba(200,235,255," + rr(0.15, 0.6) + ")";
+    c2.beginPath(); c2.arc(rr(30, 650), rr(20, 320), rr(1.5, 4.5), 0, TAU); c2.fill();
+  }
+  drawFish(c2, sp, 330, 172, 2.15 / Math.max(1, sp.len * 0.92), false, 0.9, 1);
+  G.fish = null; G.mode = "card"; G.rodBend = 0;
+  $("catchOv").classList.remove("hidden");
+  syncHud();
+}
+function kgDecimals(kg) { return kg < 1 ? 2 : 1; }
+function loseFish(reason) {
+  spawnSplash(G.fish.x, WATER_Y, 30, 1.1);
+  G.fish = null; G.mode = "aim"; G.combo = 1; G.rodBend = 0; G.shake = 0.35;
+  toast(reason, 1.7);
+  hint("Cast again — and remember, <b>ease off during surges</b>.");
+  syncHud();
+}
+function endDay() {
+  G.playing = false; G.mode = "end";
+  const speciesCount = Object.keys(G.collection).length;
+  const score = G.earned + speciesCount * 120;
+  const grade = score >= 2600 ? "S" : score >= 1700 ? "A" : score >= 1000 ? "B" : score >= 450 ? "C" : "D";
+  $("grade").textContent = grade;
+  $("endTitle").textContent = { S: "Legend of the Tide", A: "Master Angler", B: "Seasoned Fisher", C: "Pier Regular", D: "The Fish Send Their Regards" }[grade];
+  $("endCoins").textContent = G.earned;
+  $("endFish").textContent = G.caught;
+  $("endSpecies").textContent = speciesCount + " / " + SPECIES.length;
+  $("endCombo").textContent = "x" + G.bestCombo.toFixed(1);
+  $("endOv").classList.remove("hidden");
+  sfx.fanfare(grade === "S");
+}
+
+/* ------------------------------- shop & log -------------------------------- */
+function renderShop() {
+  const grid = $("shopGrid");
+  grid.innerHTML = "";
+  for (const up of UPGRADES) {
+    const lvl = G.upgrades[up.id];
+    const maxed = lvl >= 3;
+    const cost = maxed ? null : up.costs[lvl];
+    const card = document.createElement("div");
+    card.className = "shopCard";
+    let pips = "";
+    for (let i = 0; i < 3; i++) pips += i < lvl ? "●" : '<span class="off">●</span>';
+    card.innerHTML = "<h3>" + up.name + "</h3><p>" + up.desc + "</p>" +
+      '<div class="pips">' + pips + "</div>";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "buyBtn";
+    btn.textContent = maxed ? "Maxed out" : "Buy · " + cost + " coins";
+    btn.disabled = maxed || G.coins < cost;
+    btn.addEventListener("click", () => {
+      if (G.coins < cost || G.upgrades[up.id] >= 3) return;
+      G.coins -= cost; G.upgrades[up.id]++;
+      sfx.buy(); renderShop(); syncHud();
+      toast(up.name + " upgraded!", 1.2);
+    });
+    card.appendChild(btn);
+    grid.appendChild(card);
+  }
+}
+function renderLog() {
+  const grid = $("logGrid");
+  grid.innerHTML = "";
+  let found = 0;
+  for (const sp of SPECIES) {
+    const n = G.collection[sp.name] || 0;
+    if (n) found++;
+    const card = document.createElement("div");
+    card.className = "logCard" + (n ? "" : " locked");
+    card.innerHTML =
+      '<div class="rarity" style="color:' + RARITY[sp.rarity].color + '">' + RARITY[sp.rarity].label + "</div>" +
+      '<div class="nm">' + (n ? sp.name : "???") + "</div>" +
+      '<div class="meta">' + ZONES[sp.zone].name + "<br>" +
+      (n ? "Caught x" + n : "Not yet caught") + "</div>";
+    grid.appendChild(card);
+  }
+  $("logSub").textContent = found + " of " + SPECIES.length + " species discovered. The Abyss keeps the best secrets.";
+}
+function openOverlay(which) {
+  if (G.mode === "title" || G.mode === "end" || G.mode === "card") return;
+  G.prevMode = G.mode === "shop" || G.mode === "log" || G.mode === "pause" ? G.prevMode : G.mode;
+  G.mode = which;
+  $("shopOv").classList.toggle("hidden", which !== "shop");
+  $("logOv").classList.toggle("hidden", which !== "log");
+  $("pauseOv").classList.toggle("hidden", which !== "pause");
+  if (which === "shop") renderShop();
+  if (which === "log") renderLog();
+}
+function closeOverlays() {
+  $("shopOv").classList.add("hidden");
+  $("logOv").classList.add("hidden");
+  $("pauseOv").classList.add("hidden");
+  if (G.mode === "shop" || G.mode === "log" || G.mode === "pause") G.mode = G.prevMode;
+}
+
+/* ---------------------------------- update ---------------------------------- */
+function update(dt) {
+  G.t += dt;
+  if (G.toastT > 0) { G.toastT -= dt; if (G.toastT <= 0) $("toast").style.opacity = "0"; }
+  if (G.shake > 0) G.shake -= dt;
+  updateFx(dt);
+  for (const s of G.shadows) {
+    s.x += s.dir * s.v * dt;
+    s.y += Math.sin(G.t * 0.8 + s.ph) * 7 * dt;
+    const z = ZONES[s.sp.zone];
+    if (s.x < z.x0 + 24) s.dir = 1;
+    if (s.x > z.x1 - 24) s.dir = -1;
+  }
+  const frozen = ["title", "shop", "log", "pause", "card", "end"].includes(G.mode);
+  if (G.playing && !frozen) {
+    G.dayT += dt;
+    if (G.dayT >= G.dayLen) { endDay(); return; }
+    if (Math.floor(G.dayT * 4) !== Math.floor((G.dayT - dt) * 4)) syncHud();
+  }
+  if (G.mode === "charge") {
+    G.power += G.powerDir * dt * 1.15;
+    if (G.power >= 1) { G.power = 1; G.powerDir = -1; }
+    if (G.power <= 0) { G.power = 0; G.powerDir = 1; }
+    G.rodBend = lerp(G.rodBend, G.power * 0.35, dt * 8);
+  } else if (G.mode === "fly" && G.lure) {
+    G.lure.vy += 780 * dt;
+    G.lure.x += G.lure.vx * dt;
+    G.lure.y += G.lure.vy * dt;
+    if (G.lure.y >= WATER_Y && G.lure.vy > 0) landLure();
+    else if (G.lure.x > W + 40) { G.lure = null; G.mode = "aim"; toast("That one sailed to the next county.", 1.4); }
+  } else if (G.mode === "wait" && G.bobber) {
+    G.bobber.y = WATER_Y + 2 + Math.sin(G.t * 2.6) * 2.6;
+    if (rnd() < dt * 0.7) G.ripples.push({ x: G.bobber.x + rr(-14, 14), y: WATER_Y + 3, r: 4, age: 0, life: 1.1 });
+    /* A shadow drifts toward the bobber as the bite nears. */
+    const near = G.shadows[0];
+    if (near) { near.x += clamp(G.bobber.x - near.x, -1, 1) * 46 * dt; near.y += clamp(WATER_Y + 66 - near.y, -1, 1) * 30 * dt; }
+    if (G.t >= G.biteAt) {
+      G.mode = "bite";
+      G.biteWindow = 0.85;
+      G.bobber.dip = 1;
+      spawnSplash(G.bobber.x, WATER_Y, 16, 0.8);
+      sfx.bite();
+      toast("NOW!", 0.8);
+    }
+  } else if (G.mode === "bite" && G.bobber) {
+    G.biteWindow -= dt;
+    G.bobber.y = WATER_Y + 13 + Math.sin(G.t * 22) * 2;
+    if (G.biteWindow <= 0) missBite("Too slow — it spat the hook.");
+  } else if (G.mode === "fight" && G.fish) {
+    updateFight(dt);
+  }
+  if (G.mode !== "fight" && G.mode !== "charge") G.rodBend = lerp(G.rodBend, 0, dt * 5);
+}
+function updateFight(dt) {
+  const f = G.fish, sp = f.sp;
+  /* Surge cycle: warn (fish flashes, line sings), then a hard run. */
+  if (G.surge > 0) {
+    G.surge -= dt;
+    G.tension += dt * (0.34 + sp.fight * 0.16) * (G.holding ? 1.9 : 0.55);
+    f.x += dt * 120 * sp.fight;
+    if (rnd() < dt * 9) spawnSplash(f.x, WATER_Y, 5, 0.9);
+  } else {
+    G.surgeWarn -= dt;
+    if (G.surgeWarn <= 0) {
+      G.surge = rr(0.7, 1.25);
+      G.surgeWarn = rr(1.7, 3.1) / (0.7 + sp.fight * 0.45);
+      toast("It surges — ease off!", 0.9);
+      tone(196, 0.4, "sawtooth", 0.05, 130);
+    }
+  }
+  const lineBonus = 1 - G.upgrades.line * 0.16;
+  if (G.holding) {
+    G.tension += dt * (0.30 + sp.fight * 0.13) * lineBonus;
+    G.progress += dt * (0.16 + G.upgrades.reel * 0.045) * (1.25 - G.tension * 0.55) / (0.65 + sp.fight * 0.5);
+    if (rnd() < dt * 14) sfx.reel();
+    f.x -= dt * 95;
+  } else {
+    G.tension -= dt * 0.42;
+    G.progress -= dt * 0.028 * sp.fight;
+    f.x += dt * 26 * sp.fight;
+  }
+  G.tension = clamp(G.tension, 0, 1.12);
+  G.progress = clamp(G.progress, 0, 1);
+  f.x = clamp(f.x, 330, 1120);
+  f.y = WATER_Y + 58 + Math.sin(G.t * 3.1 + f.ph) * 26 + G.surge * 22;
+  G.rodBend = lerp(G.rodBend, 0.25 + G.tension * 0.75, dt * 7);
+  if (rnd() < dt * 3) spawnSplash(f.x + rr(-24, 24), WATER_Y, 4, 0.7);
+  if (G.tension >= 1) {
+    G.dangerT += dt;
+    G.shake = Math.max(G.shake, 0.12);
+    if (G.dangerT > 0.55) { sfx.snap(); loseFish("SNAP! The line gave way."); return; }
+  } else G.dangerT = Math.max(0, G.dangerT - dt * 2);
+  if (G.tension < 0.12) {
+    G.slackT += dt;
+    if (G.slackT > 2.4) { loseFish("Too much slack — it shook free."); return; }
+  } else G.slackT = 0;
+  if (G.progress >= 1 || f.x <= 336) landFish();
+}
+
+/* ---------------------------------- render ---------------------------------- */
+function drawTrajectory() {
+  const tip = rodTipPos();
+  const v = castVelocity();
+  let x = tip.x, y = tip.y, vx = v.vx, vy = v.vy;
+  const step = 1 / 26;
+  ctx.fillStyle = "rgba(255,243,207,0.95)";
+  for (let i = 0; i < 60; i++) {
+    vy += 780 * step; x += vx * step; y += vy * step;
+    if (y > WATER_Y) {
+      ctx.strokeStyle = "#ffd968"; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(x, WATER_Y + 3, 17 + Math.sin(G.t * 6) * 3, 5, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = "#ffd968"; ctx.font = "800 13px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(ZONES[zoneAt(clamp(x, 320, 1136))].name.toUpperCase(), clamp(x, 360, 1080), WATER_Y + 44);
+      break;
+    }
+    ctx.globalAlpha = clamp(1 - i / 60, 0.2, 1);
+    ctx.fillStyle = "#ffb347";
+    ctx.strokeStyle = "rgba(90,40,0,0.65)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x, y, 4.4, 0, TAU); ctx.fill(); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function render() {
+  const p = G.mode === "title" ? 0.86 : clamp(G.dayT / G.dayLen, 0, 1);
+  const pal = palette(p);
+  ctx.save();
+  if (G.shake > 0) ctx.translate(rr(-5, 5) * G.shake * 2.4, rr(-4, 4) * G.shake * 2.4);
+  drawSky(pal, p);
+  drawWater(pal, p);
+  /* Ambient fish shadows under the surface */
+  for (const s of G.shadows) {
+    drawFish(ctx, s.sp, s.x, s.y, s.size, s.dir < 0, G.t * 6 + s.ph, 0.34);
+  }
+  drawPier();
+  drawAngler();
+  if (G.mode === "aim" || G.mode === "charge") drawTrajectory();
+  if (G.lure) {
+    drawLine(G.lure.x, G.lure.y, 26);
+    drawBobber(G.lure.x, G.lure.y, false);
+  }
+  if (G.bobber) {
+    drawLine(G.bobber.x, G.bobber.y - 14, 44);
+    drawBobber(G.bobber.x, G.bobber.y, G.mode === "bite");
+    if (G.mode === "bite") {
+      ctx.fillStyle = "#ffd968";
+      ctx.font = "900 54px Georgia, serif"; ctx.textAlign = "center";
+      const bounce = Math.abs(Math.sin(G.t * 10)) * 10;
+      ctx.strokeStyle = "rgba(120,50,0,0.9)"; ctx.lineWidth = 7;
+      ctx.strokeText("!", G.bobber.x, WATER_Y - 52 - bounce);
+      ctx.fillText("!", G.bobber.x, WATER_Y - 52 - bounce);
+    }
+  }
+  if (G.fish) {
+    const f = G.fish;
+    const warn = G.surge <= 0 && G.surgeWarn < 0.55;
+    if (warn && Math.floor(G.t * 9) % 2 === 0) {
+      ctx.strokeStyle = "rgba(255,217,104,0.9)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(f.x, f.y, 86 * f.size, 44 * f.size, 0, 0, TAU); ctx.stroke();
+    }
+    drawFish(ctx, f.sp, f.x, f.y, f.size, true, G.t * (G.surge > 0 ? 17 : 10) + f.ph, 0.96);
+    drawLine(f.x - 50 * f.size * f.sp.len, f.y - 4, 6 + (1 - G.tension) * 60);
+    /* Name plate over a hooked fish */
+    ctx.font = "800 16px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+    const label = f.sp.name + " · " + f.kg.toFixed(kgDecimals(f.kg)) + " kg";
+    const tw = ctx.measureText(label).width + 26;
+    ctx.fillStyle = "rgba(6,24,42,0.72)";
+    ctx.beginPath(); ctx.roundRect(f.x - tw / 2, f.y - 92 * f.size - 16, tw, 30, 15); ctx.fill();
+    ctx.strokeStyle = RARITY[f.sp.rarity].color; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = "#eef6ff"; ctx.fillText(label, f.x, f.y - 92 * f.size + 4);
+  }
+  drawFx();
+  ctx.restore();
+  /* Meters live outside the shake transform */
+  if (G.mode === "charge") drawMeter(392, 648, 368, G.power, "CAST POWER", false);
+  if (G.mode === "fight") {
+    drawMeter(392, 612, 368, G.tension, G.surge > 0 ? "LINE TENSION — SURGE!" : "LINE TENSION", true);
+    drawMeter(392, 668, 368, G.progress, "REELING IN", false);
+    if (G.tension > 0.86) {
+      ctx.fillStyle = "rgba(255,82,82," + (0.55 + Math.sin(G.t * 14) * 0.35) + ")";
+      ctx.font = "900 25px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("LINE ABOUT TO SNAP — LET GO!", W / 2, 96);
+    } else if (G.tension < 0.12) {
+      ctx.fillStyle = "rgba(160,220,255,0.95)";
+      ctx.font = "800 22px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("Too slack — reel in!", W / 2, 96);
+    }
+  }
+}
+
+/* ----------------------------------- input ----------------------------------- */
+function stagePos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+function press() {
+  audio();
+  if (G.mode === "aim") startCharge();
+  else if (G.mode === "bite") {
+    const left = G.biteWindow;
+    G.hookQuality = left > 0.58 ? "PERFECT" : left > 0.3 ? "GREAT" : "HOOKED";
+    if (G.hookQuality === "PERFECT") { G.combo = Math.min(3, G.combo + 0.25); }
+    hookFish();
+    G.holding = true;
+  } else if (G.mode === "fight") G.holding = true;
+}
+function release() {
+  if (G.mode === "charge") releaseCast();
+  G.holding = false;
+}
+canvas.addEventListener("pointerdown", (e) => { e.preventDefault(); press(); });
+window.addEventListener("pointerup", release);
+canvas.addEventListener("pointermove", (e) => {
+  if (G.mode !== "aim" && G.mode !== "charge") return;
+  const pos = stagePos(e);
+  const tip = rodTipPos();
+  G.aimAngle = clamp(Math.atan2(pos.y - tip.y, Math.max(60, pos.x - tip.x)), -1.25, -0.28);
+});
+window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === " " || k === "enter") {
+    e.preventDefault();
+    if (G.mode === "title") startGame();
+    else if (G.mode === "card") dismissCard();
+    else press();
+  }
+  else if (k === "arrowup" || k === "w") G.aimAngle = clamp(G.aimAngle - 0.06, -1.25, -0.28);
+  else if (k === "arrowdown" || k === "s") G.aimAngle = clamp(G.aimAngle + 0.06, -1.25, -0.28);
+  else if (k === "b") openOverlay("shop");
+  else if (k === "c") openOverlay("log");
+  else if (k === "p" || k === "escape") {
+    if (G.mode === "pause" || G.mode === "shop" || G.mode === "log") closeOverlays();
+    else openOverlay("pause");
+  }
+  else if (k === "m") toggleSound();
+});
+window.addEventListener("keyup", (e) => {
+  if (e.key === " ") release();
+});
+function toggleSound() {
+  G.sound = !G.sound;
+  $("soundBtn").textContent = "Sound: " + (G.sound ? "On" : "Off");
+  if (master) master.gain.value = G.sound ? 0.5 : 0;
+}
+function startGame() {
+  audio();
+  $("topbar").style.visibility = "visible";
+  $("buttons").style.visibility = "visible";
+  $("titleOv").classList.add("hidden");
+  $("endOv").classList.add("hidden");
+  resetRun();
+  toast("Dawn breaks — cast away!", 1.6);
+}
+function dismissCard() {
+  $("catchOv").classList.add("hidden");
+  if (G.mode === "card") {
+    G.mode = G.dayT >= G.dayLen ? "end" : "aim";
+    if (G.mode === "end") endDay();
+    else hint("Coins banked. Spend them in the <b>Tackle Shop</b>, or cast again — deeper is richer.");
+  }
+}
+$("startBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", startGame);
+$("catchOk").addEventListener("click", dismissCard);
+$("shopBtn").addEventListener("click", () => { audio(); openOverlay("shop"); });
+$("logBtn").addEventListener("click", () => { audio(); openOverlay("log"); });
+$("pauseBtn").addEventListener("click", () => openOverlay("pause"));
+$("resumeBtn").addEventListener("click", closeOverlays);
+$("shopClose").addEventListener("click", closeOverlays);
+$("logClose").addEventListener("click", closeOverlays);
+$("soundBtn").addEventListener("click", toggleSound);
+
+/* ------------------------- demo scenes (screenshots) ------------------------- */
+/* #scene=title|cast|fight|catch|shop drops straight into that playable state,
+   which is also how the store screenshots were captured. */
+function demoScene(name) {
+  G.demo = name;
+  seed = 20261214;
+  seedShadows();
+  if (name === "title") { G.mode = "title"; G.t = 4.2; syncHud(); return; }
+  $("titleOv").classList.add("hidden");
+  $("topbar").style.visibility = "visible";
+  $("buttons").style.visibility = "visible";
+  G.playing = true; G.coins = 420; G.earned = 1180; G.caught = 7; G.combo = 2; G.bestCombo = 2;
+  G.upgrades = { rod: 1, line: 1, lure: 1, reel: 0 };
+  G.collection = { "Sunny Minnow": 2, "Pier Perch": 1, "Kelp Snapper": 1, "Moonfin Koi": 1, "Storm Mackerel": 1, "Coral Grouper": 1 };
+  if (name === "cast") {
+    G.dayT = 34; G.mode = "charge"; G.aimAngle = -0.64; G.power = 0.88; G.rodBend = 0.3; G.t = 6.4;
+    hint("Release to cast! Land in the <b>Abyss</b> for legends — but the fight gets fierce.");
+  } else if (name === "fight") {
+    G.dayT = 96; G.mode = "fight"; G.t = 9.1;
+    const sp = SPECIES[12];
+    G.fish = { sp, kg: 9.6, x: 838, y: WATER_Y + 74, dir: 1, size: 1.28, stamina: 1, ph: 1.2 };
+    G.tension = 0.68; G.progress = 0.46; G.surge = 0.9; G.surgeWarn = 2; G.rodBend = 0.78; G.holding = false;
+    for (let i = 0; i < 30; i++) spawnSplash(838 + rr(-70, 70), WATER_Y, 2, 1.1);
+    toast("It surges — ease off!", 2.4);
+    hint("<b>Hold</b> to reel in. When the fish surges, <b>let go</b> or the line snaps.");
+  } else if (name === "catch") {
+    G.dayT = 128; G.t = 12.6; G.mode = "aim";
+    const sp = SPECIES[13];
+    G.fish = { sp, kg: 41.2, x: 700, y: WATER_Y + 80, dir: 1, size: 1.5, stamina: 1, ph: 0.4 };
+    G.combo = 2.5;
+    landFish();
+  } else if (name === "shop") {
+    G.dayT = 70; G.mode = "aim"; G.t = 5.5;
+    openOverlay("shop");
+  }
+  syncHud();
+}
+
+/* ----------------------------------- loop ----------------------------------- */
+let lastTs = 0;
+function frame(ts) {
+  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  if (G.mode !== "pause") update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+seedShadows();
+syncHud();
+hint("");
+$("topbar").style.visibility = "hidden";
+$("buttons").style.visibility = "hidden";
+const sceneParam = (location.hash.match(/scene=([a-z]+)/) || [])[1];
+if (sceneParam) demoScene(sceneParam);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
